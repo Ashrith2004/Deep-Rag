@@ -1,0 +1,78 @@
+"""Central configuration: model names, paths, and the solution-pattern taxonomy."""
+
+from pathlib import Path
+
+# --- LLM provider: "gemini" (Google Gemini API, key in the GEMINI_API_KEY env var) or "ollama" (local) ---
+PROVIDER = "gemini"
+
+# Ollama (local)
+OLLAMA_QUALITY_MODEL = "llama3"     # signatures and other quality-sensitive steps
+OLLAMA_FAST_MODEL = "llama3.2"      # cheap/fast steps
+OLLAMA_TEMPERATURE = 0.0
+# 8192 spills ~18% of llama3 onto the CPU on an 8 GB M1 (~120 s/problem); 4096 stays on the GPU.
+LLM_NUM_CTX = 4096
+
+# Gemini (exact ID from client.models.list())
+GEMINI_QUALITY_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FAST_MODEL = "gemini-3.5-flash-lite"
+GEMINI_TEMPERATURE = None   # None = model default (Google advises against lowering it for Gemini 3.x)
+# Free-tier limits for this model. Requests are paced to stay under GEMINI_RPM.
+GEMINI_RPM = 15
+GEMINI_RPD = 500
+GEMINI_MAX_RETRIES = 5      # retries on a per-minute 429 / transient server error
+
+QUALITY_MODEL = GEMINI_QUALITY_MODEL if PROVIDER == "gemini" else OLLAMA_QUALITY_MODEL
+FAST_MODEL = GEMINI_FAST_MODEL if PROVIDER == "gemini" else OLLAMA_FAST_MODEL
+
+# --- Paths ---
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+PROBLEMS_PATH = DATA_DIR / "problems.jsonl"
+SIGNATURES_PATH = DATA_DIR / "signatures.jsonl"
+SIGNATURES_LLAMA3_PATH = DATA_DIR / "signatures_llama3.jsonl"   # first llama3 run, kept for comparison
+SIGNATURE_FAILURES_PATH = DATA_DIR / "signature_failures.jsonl"
+
+# --- Dataset ---
+HF_DATASET = "BAAI/TACO"
+HF_TEST_FILES = "ALL/test-*.parquet"   # test split only (~250 MB, 1,000 problems)
+
+# --- Prompt truncation (characters; ~4 chars/token -> ~2.4k tokens, leaving room in LLM_NUM_CTX
+# for the instructions and the JSON answer) ---
+MAX_STATEMENT_CHARS = 5000
+MAX_SOLUTION_CHARS = 2500
+# The reference solution shown is the shortest one longer than this (the very shortest are often
+# cryptic one-liners); if none is that long, the longest one.
+MIN_SOLUTION_CHARS = 300
+
+# --- Pattern taxonomy: signatures may only use these labels ---
+PATTERNS = [
+    "two pointers",
+    "sliding window",
+    "prefix sum",
+    "binary search",
+    "hashing",
+    "sorting",
+    "greedy",
+    "stack",
+    "monotonic stack",
+    "heap",
+    "BFS",
+    "DFS",
+    "union-find",
+    "shortest path",
+    "topological sort",
+    "minimum spanning tree",
+    "1D DP",
+    "2D/grid DP",
+    "knapsack DP",
+    "interval DP",
+    "bitmask DP",
+    "backtracking",
+    "trie",
+    "segment tree/Fenwick",
+    "number theory/math",
+    "bit manipulation",
+    "string matching",
+    "simulation/implementation",
+]

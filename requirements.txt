@@ -1,0 +1,7 @@
+datasets
+ollama
+google-genai
+pandas
+numpy
+pydantic
+tqdm
