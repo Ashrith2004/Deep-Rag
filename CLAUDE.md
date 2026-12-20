@@ -21,10 +21,12 @@ retrieval over signatures is compared against plain raw-text retrieval.
   supported by current `datasets`, so load the parquet file directly. Never download the train split.
 
 ## Phases
-1. **Data + signatures** (done): `load_data.py` -> `data/problems.jsonl`; `signatures.py` -> `data/signatures.jsonl`.
-2. **Retrieval**: hybrid BM25 + FAISS dense retrieval fused with Reciprocal Rank Fusion, then a
-   cross-encoder reranker. Index both raw text and signatures.
-3. **Evaluation / ablation**: signature vs raw-text retrieval, effect of hybrid/RRF/reranker.
+1. **Data + signatures** (done): `load_data.py` -> `data/problems.jsonl`; `signatures.py` -> `data/signatures.jsonl`
+   (all 1,000, gemini-3.5-flash-lite). Pattern agreement with TACO tags: lenient 894/990, strict 746/956;
+   "simulation/implementation" chosen for 419 problems.
+2. **Retrieval** (done): `index.py` builds BM25 + FAISS indexes over two representations; `retrieve.py`
+   searches them (bm25 / dense / hybrid via RRF / hybrid+rerank); `query.py` + `deeprag.py` CLI.
+3. **Evaluation / ablation**: signature vs raw-text retrieval, effect of hybrid/RRF/reranker (Recall@k, MRR).
 4. **Agent**: LangGraph agent wrapping the pipeline (analyse the pasted question -> signature -> retrieve -> explain).
 
 ## Files
@@ -44,6 +46,25 @@ retrieval over signatures is compared against plain raw-text retrieval.
     was dropped as uncalibrated.
   - TACO's `tags`/`skill_types` are evaluation ground truth: never put them in a prompt.
   - `data/signatures_llama3.jsonl` keeps the first llama3 run (first 20 problems) for comparison.
+  - A problem with no solution (a pasted question) gets the same prompt with a note telling the
+    model to work out the intended solution itself.
+- `eval/agreement.py [files...] [--verbose]` - pattern agreement of signature files against TACO tags.
+  Lenient counts every tag (catch-all tags like Implementation/Ad-hoc match "simulation/implementation");
+  strict ignores catch-all tags. Some rarer TACO tags (e.g. Spanning trees, Tree algorithms) are not
+  mapped yet.
+- `index.py` - builds `data/index/`: `docs.json` (ids + texts), `{rep}_bm25.pkl`, `{rep}.faiss`
+  (IndexFlatIP over normalized `BAAI/bge-small-en-v1.5` embeddings, i.e. cosine) for two representations:
+  `raw` = the statement, `signature` = `signature_text()`: patterns + data structures + core idea +
+  complexity. The `reasoning` field is left out because it can contain story details. Re-run after
+  signatures change.
+- `retrieve.py` - `search(query_text, representation, mode, k, exclude_id)` -> `[(id, score)]`. Modes:
+  `bm25`, `dense`, `hybrid` (BM25 top-20 + dense top-20 fused with RRF, k=60), `hybrid+rerank`
+  (`cross-encoder/ms-marco-MiniLM-L-6-v2` over the fused top-20, top 5). `exclude_id` drops a library
+  problem used as its own query. Models and indexes load lazily, once.
+- `query.py` - `similar(question, representation, mode, k, exclude_id)`: makes the question's signature
+  (cached in `data/query_signatures.jsonl` by question hash + model), searches, prints the results.
+- `deeprag.py` - CLI: `python -m deeprag similar "question"` or `--file q.txt`
+  (`--representation raw|signature`, `--mode`, `-k`).
 
 ## Conventions
 - Keep code simple and modular: plain functions and scripts, no unnecessary abstractions.
@@ -51,4 +72,4 @@ retrieval over signatures is compared against plain raw-text retrieval.
 - Intermediate data is JSONL under `data/`, keyed by `id` (`taco-test-0000` ...). `data/` is gitignored:
   never commit dataset files. `.env` is gitignored too.
 - Pipeline steps that call the LLM must be cached and resumable.
-- Add new dependencies to `requirements.txt` when a phase needs them (retrieval libs arrive in Phase 2).
+- Add new dependencies to `requirements.txt` when a phase needs them.

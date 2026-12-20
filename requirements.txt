@@ -5,3 +5,6 @@ pandas
 numpy
 pydantic
 tqdm
+rank_bm25
+faiss-cpu
+sentence-transformers

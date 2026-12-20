@@ -32,6 +32,16 @@ PROBLEMS_PATH = DATA_DIR / "problems.jsonl"
 SIGNATURES_PATH = DATA_DIR / "signatures.jsonl"
 SIGNATURES_LLAMA3_PATH = DATA_DIR / "signatures_llama3.jsonl"   # first llama3 run, kept for comparison
 SIGNATURE_FAILURES_PATH = DATA_DIR / "signature_failures.jsonl"
+INDEX_DIR = DATA_DIR / "index"                     # BM25 + FAISS indexes built by index.py
+QUERY_CACHE_PATH = DATA_DIR / "query_signatures.jsonl"   # cached signatures of pasted questions
+
+# --- Retrieval ---
+REPRESENTATIONS = ["raw", "signature"]   # raw = statement; signature = patterns/DS/core idea/complexity
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+CANDIDATES = 20    # BM25 top-N and dense top-N fed into fusion; fused top-N fed to the reranker
+RRF_K = 60         # Reciprocal Rank Fusion constant
+TOP_K = 5          # results returned
 
 # --- Dataset ---
 HF_DATASET = "BAAI/TACO"

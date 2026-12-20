@@ -77,11 +77,17 @@ def truncate(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "\n...[truncated]"
 
 
+# Used for pasted questions (query.py), which come without a solution.
+NO_SOLUTION = ("(none provided: first work out the intended efficient solution yourself, then "
+               "describe that solution in the fields above)")
+
+
 def build_prompt(problem: dict) -> str:
+    solution = problem.get("solution") or ""
     return PROMPT.format(
         patterns=", ".join(config.PATTERNS),
         statement=truncate(problem["statement"], config.MAX_STATEMENT_CHARS),
-        solution=truncate(problem["solution"], config.MAX_SOLUTION_CHARS),
+        solution=truncate(solution, config.MAX_SOLUTION_CHARS) if solution.strip() else NO_SOLUTION,
     )
 
 
