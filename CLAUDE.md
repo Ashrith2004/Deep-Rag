@@ -26,7 +26,10 @@ retrieval over signatures is compared against plain raw-text retrieval.
    "simulation/implementation" chosen for 419 problems.
 2. **Retrieval** (done): `index.py` builds BM25 + FAISS indexes over two representations; `retrieve.py`
    searches them (bm25 / dense / hybrid via RRF / hybrid+rerank); `query.py` + `deeprag.py` CLI.
-3. **Evaluation / ablation**: signature vs raw-text retrieval, effect of hybrid/RRF/reranker (Recall@k, MRR).
+3. **Evaluation / ablation** (done): `eval/build_queries.py`, `eval/run_eval.py`, `eval/llm_baseline.py`;
+   write-up in `eval/results.md`. 184 queries. Signature beats raw in every mode (P@10 ~0.55 vs ~0.41,
+   significant). The reranker does not help (slightly hurts on raw). Best config: signature + hybrid.
+   LLM-only recommendations: 7/150 found in the library.
 4. **Agent**: LangGraph agent wrapping the pipeline (analyse the pasted question -> signature -> retrieve -> explain).
 
 ## Files
@@ -63,6 +66,17 @@ retrieval over signatures is compared against plain raw-text retrieval.
   problem used as its own query. Models and indexes load lazily, once.
 - `query.py` - `similar(question, representation, mode, k, exclude_id)`: makes the question's signature
   (cached in `data/query_signatures.jsonl` by question hash + model), searches, prints the results.
+- `eval/build_queries.py` - 40 problems per difficulty (seed `EVAL_SEED`) -> `eval/queries.jsonl`
+  (ids + tags only). Relevant = shares a *specific* tag: in `agreement.TAG_TO_PATTERNS`, minus
+  `CATCH_ALL_TAGS` and `BROAD_TAGS` (Data structures, Mathematics). Queries with no specific tag are dropped.
+- `eval/run_eval.py` - 8 configs ({raw, signature} x 4 modes), query excluded from its own results,
+  stored signatures as signature queries (no LLM calls). Recall@5/10, P@5/10, MRR@10, latency, a random
+  baseline, and paired-bootstrap CIs -> `eval/results.json`. Relevant sets are large (median 197), so
+  Recall@k is tiny by construction: read P@k.
+- `eval/llm_baseline.py` - 30 queries, Gemini recommends 5 problems from memory (cached in
+  `data/llm_baseline.jsonl`). Suggestions are matched to the library by source-specific key
+  (CF contest+index, CodeChef code, HR/HE slug with a fuzzy match, Codewars id). TACO's Codeforces/CodeChef
+  `name` is an id (`codeforces 630/H`), not a title.
 - `deeprag.py` - CLI: `python -m deeprag similar "question"` or `--file q.txt`
   (`--representation raw|signature`, `--mode`, `-k`).
 

@@ -34,6 +34,10 @@ SIGNATURES_LLAMA3_PATH = DATA_DIR / "signatures_llama3.jsonl"   # first llama3 r
 SIGNATURE_FAILURES_PATH = DATA_DIR / "signature_failures.jsonl"
 INDEX_DIR = DATA_DIR / "index"                     # BM25 + FAISS indexes built by index.py
 QUERY_CACHE_PATH = DATA_DIR / "query_signatures.jsonl"   # cached signatures of pasted questions
+EVAL_DIR = ROOT / "eval"
+EVAL_QUERIES_PATH = EVAL_DIR / "queries.jsonl"           # eval queries + relevance (build_queries.py)
+EVAL_RESULTS_PATH = EVAL_DIR / "results.json"            # retrieval metrics (run_eval.py)
+LLM_BASELINE_PATH = DATA_DIR / "llm_baseline.jsonl"      # cached LLM-only suggestions (llm_baseline.py)
 
 # --- Retrieval ---
 REPRESENTATIONS = ["raw", "signature"]   # raw = statement; signature = patterns/DS/core idea/complexity
@@ -42,6 +46,12 @@ RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 CANDIDATES = 20    # BM25 top-N and dense top-N fed into fusion; fused top-N fed to the reranker
 RRF_K = 60         # Reciprocal Rank Fusion constant
 TOP_K = 5          # results returned
+
+# --- Evaluation ---
+EVAL_SEED = 13
+EVAL_SAMPLE_PER_DIFFICULTY = 40    # 5 difficulties -> 200 sampled queries
+EVAL_KS = [5, 10]                  # Recall@k; MRR is computed over the top max(EVAL_KS)
+LLM_BASELINE_QUERIES = 30
 
 # --- Dataset ---
 HF_DATASET = "BAAI/TACO"
