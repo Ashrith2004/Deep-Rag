@@ -6,6 +6,9 @@ import time
 import config
 
 
+calls = 0   # generate() calls made by this process (callers diff it to count their own calls)
+
+
 class DailyQuotaExceeded(Exception):
     """The provider's per-day request quota is used up; retrying today is pointless."""
 
@@ -24,6 +27,8 @@ def generate(
     json_mode:   request free-form JSON output (ignored if json_schema is given).
     temperature: None = the provider's configured default.
     """
+    global calls
+    calls += 1
     if config.PROVIDER == "gemini":
         return _gemini(prompt, model, system, json_schema, json_mode, temperature)
     if config.PROVIDER == "ollama":

@@ -60,6 +60,13 @@ EVAL_SAMPLE_PER_DIFFICULTY = 40    # 5 difficulties -> 200 sampled queries
 EVAL_KS = [5, 10]                  # Recall@k; MRR is computed over the top max(EVAL_KS)
 LLM_BASELINE_QUERIES = 30
 
+# --- Agent (agent.py) ---
+AGENT_CANDIDATES = 10      # signature/hybrid results graded per round
+AGENT_MIN_MATCHES = 3      # finish once this many candidates are accepted...
+AGENT_MAX_REWRITES = 1     # ...or once this many signature rewrites have been used
+AGENT_LLM_RETRIES = 2      # extra attempts when a grade/rewrite answer is invalid
+AGENT_CACHE_PATH = DATA_DIR / "agent_cache.jsonl"   # grade/rewrite outputs, keyed by hash(model + prompt)
+
 # --- Dataset ---
 HF_DATASET = "BAAI/TACO"
 HF_TEST_FILES = "ALL/test-*.parquet"   # test split only (~250 MB, 1,000 problems)

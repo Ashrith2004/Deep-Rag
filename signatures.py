@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field, ValidationError
 from tqdm import tqdm
 
 import config
-from llm import DailyQuotaExceeded, generate
+import llm
+from llm import DailyQuotaExceeded
 
 Pattern = Literal[tuple(config.PATTERNS)]
 
@@ -95,7 +96,7 @@ def make_signature(problem: dict, retries: int = 2) -> Signature:
     """Ask the LLM for a signature; retry on invalid output, raise the last error if all fail."""
     error = None
     for _ in range(retries + 1):
-        raw = generate(build_prompt(problem), system=SYSTEM,
+        raw = llm.generate(build_prompt(problem), system=SYSTEM,
                        json_schema=Signature.model_json_schema())
         try:
             return Signature.model_validate_json(raw)

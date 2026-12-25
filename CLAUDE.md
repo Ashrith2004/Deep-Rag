@@ -32,7 +32,11 @@ retrieval over signatures is compared against plain raw-text retrieval.
    Fair test with statement-only query signatures (`eval/statement_only.py`): P@10 0.553 vs raw 0.429
    (+0.124, CI [+0.080, +0.167]), barely below the optimistic 0.564.
    LLM-only recommendations: 7/150 found in the library.
-4. **Agent**: LangGraph agent wrapping the pipeline (analyse the pasted question -> signature -> retrieve -> explain).
+4. **Agent** (step 1 done: graph + CLI + routing tests; not evaluated yet): `agent.py`, a LangGraph
+   StateGraph analyse -> retrieve -> grade -> [rewrite -> retrieve -> grade] -> finish. First real
+   runs (5 non-eval library problems + "Design a URL shortener"): every run used the one rewrite. The
+   grader is strict (0-2 accepts out of 10). Rewrites often keep the same patterns. The non-algorithmic
+   question still got 2 "hashing" matches. Do not tune agent prompts on the 184 eval queries.
 
 ## Files
 - `config.py` - model names, paths, truncation limits, and the `PATTERNS` taxonomy (the only labels a signature may use).
@@ -89,8 +93,30 @@ retrieval over signatures is compared against plain raw-text retrieval.
   `data/signatures_statement_only_failures.jsonl`). Scores signature/hybrid against the existing
   library index, next to raw/hybrid and the optimistic run -> `eval/results_statement_only.json`.
   Needs `eval/results.json` from `run_eval.py`.
+- `agent.py` - `run(question, exclude_id)` -> final state; `print_trace(state)`. Nodes are plain functions:
+  - `analyse` = `query_signature` (cached).
+  - `retrieve` = signature/hybrid, top `AGENT_CANDIDATES`.
+  - `grade` = ONE `llm.generate` call for all not-yet-graded candidates (`Grades` schema: per id a
+    reason first, then `same_technique`). Unknown, missing or duplicate ids are rejected and retried
+    (`AGENT_LLM_RETRIES`).
+  - `rewrite` = ONE call returning a new `Signature` from the question, the old signature and the
+    rejected candidates with reasons.
+  - `finish` = accepted ids in retrieval order (round 1 first), at most `TOP_K`, else status
+    "no close match".
+  - Route after grade: finish if >= `AGENT_MIN_MATCHES` accepted or `AGENT_MAX_REWRITES` used, else rewrite.
+  - The grader sees the question + candidates' patterns/DS/core idea/complexity, NOT the query signature
+    (so it can catch a wrong one), and never TACO tags/skill_types.
+  - Grade/rewrite outputs are cached in `data/agent_cache.jsonl` by sha256(model + system + prompt).
+  - Trace in state: `rounds` (signature, ranked ids, grades), `path`, `llm_calls` (requests actually
+    sent; `llm.calls` is a process-wide counter, diffed per node). No checkpointer.
+- `tests/test_agent.py` - routing tests with a fake LLM/search/library, offline
+  (`python tests/test_agent.py` or pytest): enough matches first round, a rewrite that helps, no match,
+  invalid grade retried + cache reuse, exclude_id. `signatures.py` calls `llm.generate` via the module
+  so it can be faked.
 - `deeprag.py` - CLI: `python -m deeprag similar "question"` or `--file q.txt`
-  (`--representation raw|signature`, `--mode`, `-k`).
+  (`--representation raw|signature`, `--mode`, `-k`); `python -m deeprag agent "question"` or `--file`
+  (`--exclude-id`): prints the path, per-round grades, matches with reasons, and the LLM call count.
+  A `DailyQuotaExceeded` exits cleanly; cached steps are kept.
 
 ## Conventions
 - Keep code simple and modular: plain functions and scripts, no unnecessary abstractions.
