@@ -29,6 +29,8 @@ retrieval over signatures is compared against plain raw-text retrieval.
 3. **Evaluation / ablation** (done): `eval/build_queries.py`, `eval/run_eval.py`, `eval/llm_baseline.py`;
    write-up in `eval/results.md`. 184 queries. Signature beats raw in every mode (P@10 ~0.55 vs ~0.41,
    significant). The reranker does not help (slightly hurts on raw). Best config: signature + hybrid.
+   Fair test with statement-only query signatures (`eval/statement_only.py`): P@10 0.553 vs raw 0.429
+   (+0.124, CI [+0.080, +0.167]), barely below the optimistic 0.564.
    LLM-only recommendations: 7/150 found in the library.
 4. **Agent**: LangGraph agent wrapping the pipeline (analyse the pasted question -> signature -> retrieve -> explain).
 
@@ -63,7 +65,11 @@ retrieval over signatures is compared against plain raw-text retrieval.
 - `retrieve.py` - `search(query_text, representation, mode, k, exclude_id)` -> `[(id, score)]`. Modes:
   `bm25`, `dense`, `hybrid` (BM25 top-20 + dense top-20 fused with RRF, k=60), `hybrid+rerank`
   (`cross-encoder/ms-marco-MiniLM-L-6-v2` over the fused top-20, top 5). `exclude_id` drops a library
-  problem used as its own query. Models and indexes load lazily, once.
+  problem used as its own query. Models and indexes load lazily, once. The default mode
+  (`config.DEFAULT_MODE`, used by `search`, `query.similar` and the CLI) is `hybrid`, not
+  `hybrid+rerank`. In the Phase 3 eval the reranker added about 5x latency (80 vs 16 ms on signatures,
+  328 vs 64 ms on raw) for no gain, and was slightly worse on raw text. ms-marco rewards topical/story
+  overlap, not shared technique. `hybrid+rerank` is still available via `--mode`.
 - `query.py` - `similar(question, representation, mode, k, exclude_id)`: makes the question's signature
   (cached in `data/query_signatures.jsonl` by question hash + model), searches, prints the results.
 - `eval/build_queries.py` - 40 problems per difficulty (seed `EVAL_SEED`) -> `eval/queries.jsonl`
@@ -77,6 +83,12 @@ retrieval over signatures is compared against plain raw-text retrieval.
   `data/llm_baseline.jsonl`). Suggestions are matched to the library by source-specific key
   (CF contest+index, CodeChef code, HR/HE slug with a fuzzy match, Codewars id). TACO's Codeforces/CodeChef
   `name` is an id (`codeforces 630/H`), not a title.
+- `eval/statement_only.py` - fair end-to-end test: new signatures for the eval queries from the statement
+  only (`make_signature` with an empty solution, as `query.py` does), cached in
+  `data/signatures_statement_only.jsonl` (resumable; failures logged in
+  `data/signatures_statement_only_failures.jsonl`). Scores signature/hybrid against the existing
+  library index, next to raw/hybrid and the optimistic run -> `eval/results_statement_only.json`.
+  Needs `eval/results.json` from `run_eval.py`.
 - `deeprag.py` - CLI: `python -m deeprag similar "question"` or `--file q.txt`
   (`--representation raw|signature`, `--mode`, `-k`).
 

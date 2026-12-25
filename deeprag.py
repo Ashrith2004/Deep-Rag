@@ -19,7 +19,7 @@ def main():
     sim.add_argument("--file", help="read the question from this file instead")
     sim.add_argument("--representation", choices=config.REPRESENTATIONS, default="signature")
     sim.add_argument("--mode", choices=["bm25", "dense", "hybrid", "hybrid+rerank"],
-                     default="hybrid+rerank")
+                     default=config.DEFAULT_MODE)
     sim.add_argument("-k", type=int, default=config.TOP_K)
     args = parser.parse_args()
 

@@ -65,8 +65,40 @@ Full per-query numbers are in `eval/results.json`.
   use a closed vocabulary of pattern labels, so BM25 and dense already agree. Signature BM25 is also
   the fastest configuration (3 ms).
 - **Recommended default:** signature + hybrid (best P@5/P@10, 16 ms). Signature + dense is a close
-  second, with the best MRR. The CLI default is still hybrid+rerank. Based on these numbers it could
-  switch to hybrid, with no loss and about 5× faster.
+  second, with the best MRR. The default mode (`config.DEFAULT_MODE`, used by the CLI) is now
+  `hybrid`, not `hybrid+rerank`.
+
+## Fair end-to-end test: statement-only query signatures (`eval/statement_only.py`)
+
+The signature queries above reuse the library's stored signatures, which the model wrote while
+seeing a reference solution. A pasted question has no solution. So each of the 184 eval queries got
+a new signature from its statement only, made the same way as `query.py` makes one for a pasted
+question (184 Gemini requests, 0 failures). It was then searched against the unchanged library
+signature index. Same 184 queries, hybrid mode:
+
+| Query representation | P@5 | P@10 | MRR |
+|---|---|---|---|
+| raw statement | 0.440 | 0.429 | 0.642 |
+| library signature (optimistic, saw the solution) | 0.600 | 0.564 | 0.713 |
+| **statement-only signature (fair)** | **0.573** | **0.553** | **0.727** |
+
+Paired differences, mean with 95% paired-bootstrap interval:
+
+| Comparison | P@5 | P@10 | MRR |
+|---|---|---|---|
+| optimistic signature − raw | +0.160 [+0.107, +0.212] | +0.135 [+0.090, +0.177] | +0.071 [+0.004, +0.136] |
+| **statement-only signature − raw** | **+0.133 [+0.079, +0.186]** | **+0.124 [+0.080, +0.167]** | **+0.085 [+0.017, +0.151]** |
+| statement-only − optimistic | −0.027 [−0.068, +0.013] | −0.011 [−0.046, +0.023] | +0.014 [−0.036, +0.065] |
+
+- **The signature advantage survives without the reference solution.** Statement-only signatures
+  still beat raw text by +0.12 P@10 and +0.09 MRR, and both intervals exclude zero.
+- Losing the solution costs little: −0.027 P@5 and −0.011 P@10, neither significant, and MRR is
+  level. For 166 of the 184 queries, the statement-only signature shares at least one pattern with
+  the library signature.
+- This is the number to quote for real use: about 55% of the top 10 share a specific technique tag
+  with the pasted question, against 43% for raw-text search and 21% for random.
+
+Per-query numbers: `eval/results_statement_only.json`.
 
 ## LLM-only baseline (`eval/llm_baseline.py`)
 
@@ -76,23 +108,30 @@ name, source, problem id and URL for each. Each suggestion was matched to the li
 source-specific key (Codeforces contest+index, CodeChef code, HackerRank/HackerEarth slug, Codewars
 kata id), with a fuzzy slug match for HackerRank and HackerEarth. This took 30 requests.
 
-- **150 suggestions; 7 (4.7%) are in our library.** One more was the query problem itself and is not
+**"Not in library" means not in our 1,000-problem subset** (the TACO test split). It does **not**
+mean the problem was invented. Codeforces alone has about 10,000 problems, so most real problems the
+model names will not be here. The suggestions outside the subset were not checked against the web,
+so this baseline cannot say how many of them exist.
+
+- **150 suggestions, 7 (4.7%) in our subset.** One more was the query problem itself and is not
   counted. By source: Codeforces 5/89, CodeChef 1/30, HackerEarth 1/16, HackerRank 0/15.
-- **Of the 7 found, 3 (43%) share a specific tag with the query.** That is close to the 21% random
-  rate on these queries, and far below signature + hybrid retrieval on the same 30 queries
-  (P@5 0.63; raw + hybrid 0.35).
-- **Several matches are coincidences of id, not the problem the model meant.** "Codeforces 432A
-  (Maximum Subarray Sum)" is really *Choosing Teams*, and "1370C (Grid-00100)" is really *Number Game*.
-  The given title and the id don't agree. The HackerEarth match is a fuzzy slug match
-  (`counting-triangles-11` to `counting-triangles`), probably a different problem with the same title.
-  For 3 of the 7 (839C, 242C, 1469B), the title fits the library statement. CHEFDICE is plausible.
-  2 of those 3 share a tag with the query.
-- The low match rate is not, on its own, evidence of hallucination. The library is only 1,000
-  problems, so most real problems the model names are simply not in it. Checking whether the other
-  suggestions exist would need web lookups, which were not done. The practical point holds anyway:
-  an LLM alone cannot point a user at problems in *our* library, and its ids and titles are not
-  reliable enough to link to without checking. Retrieval returns real, linked problems with known
-  solutions.
+- **Of the 7 in the subset, 3 share a specific tag with the query.** With only 7 matches this
+  says little. For comparison, signature + hybrid retrieval on the same 30 queries has P@5 0.63
+  (raw + hybrid 0.35, random 0.21).
+- **An ID match does not mean the model got the problem right.** Two of the 7 are confirmed
+  ID/title mismatches. The model's title and the problem at that ID disagree, as checked against the
+  library statement:
+  - "Codeforces 432A (Maximum Subarray Sum)": 432A is *Choosing Teams*, a sorting/greedy problem.
+  - "Codeforces 1370C (Grid-00100)": 1370C is *Number Game*. *Grid-00100* is another Codeforces
+    problem, 1371D.
+
+  Either the ID or the title is wrong in each case, so a link built from the model's output can send
+  the user to a different problem. Of the other five, 839C, 242C and 1469B have titles that fit the
+  library statement, CHEFDICE is plausible, and the HackerEarth match is only a fuzzy slug match
+  (`counting-triangles-11` to `counting-triangles`).
+- **Takeaway:** an LLM alone cannot recommend problems from *our* library, and its IDs and titles
+  need checking before they can be linked. Retrieval only returns problems that are in the library,
+  each with a known solution.
 
 ## Limitations
 
@@ -105,11 +144,12 @@ kata id), with a fuzzy slug match for HackerRank and HackerEarth. This took 30 r
   taxonomy that roughly mirrors TACO's tags (strict agreement 746/956 in Phase 1). Some of the
   signature's advantage comes from that alignment, not from understanding the problem. The tags were
   never shown to the model, so this is not leakage, but it does favour the signature representation.
-- **Query signatures here are optimistic.** Library-problem queries reuse stored signatures, which the
-  model wrote while seeing a reference solution. A pasted question has no solution, so the model must
-  work out the approach itself (`query.py`), and that signature will be noisier. A fair end-to-end
-  test would regenerate signatures for the 184 queries without solutions (184 requests). That has not
-  been done yet.
+- **The main table's signature queries are optimistic**, because they reuse signatures the model
+  wrote while seeing the solution. The statement-only test above removes this, and the gain over raw
+  stays significant. The library side still uses solution-informed signatures, which is how the
+  system really works: library problems have solutions.
+- Queries are library problems, so they are well-formed competitive-programming statements, and
+  Gemini may have seen some of them in training. Real pasted OA questions may be messier.
 - Tags with no strict mapping (Tree algorithms, Spanning trees, Segment trees revisited, Flows and
   cuts, ...) are ignored for relevance, which loses some real matches.
 - Single library (1,000 problems), single embedding model, single reranker. Latency was measured on

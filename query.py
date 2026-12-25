@@ -25,7 +25,7 @@ def query_signature(question: str) -> dict:
     return sig
 
 
-def similar(question: str, representation: str = "signature", mode: str = "hybrid+rerank",
+def similar(question: str, representation: str = "signature", mode: str = config.DEFAULT_MODE,
             k: int = config.TOP_K, exclude_id: str | None = None) -> tuple[dict | None, list[dict]]:
     """Return (query signature or None for raw search, top-k results with their problem + signature)."""
     sig = None

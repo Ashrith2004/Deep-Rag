@@ -83,7 +83,7 @@ def rerank(query: str, rep: str, candidates: list[tuple[str, float]]) -> list[tu
     return sorted(((i, float(s)) for (i, _), s in zip(candidates, scores)), key=lambda x: -x[1])
 
 
-def search(query_text: str, representation: str = "signature", mode: str = "hybrid+rerank",
+def search(query_text: str, representation: str = "signature", mode: str = config.DEFAULT_MODE,
            k: int = config.TOP_K, exclude_id: str | None = None) -> list[tuple[str, float]]:
     if representation not in config.REPRESENTATIONS:
         raise ValueError(f"representation must be one of {config.REPRESENTATIONS}")

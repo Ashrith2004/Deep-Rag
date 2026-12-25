@@ -38,6 +38,10 @@ EVAL_DIR = ROOT / "eval"
 EVAL_QUERIES_PATH = EVAL_DIR / "queries.jsonl"           # eval queries + relevance (build_queries.py)
 EVAL_RESULTS_PATH = EVAL_DIR / "results.json"            # retrieval metrics (run_eval.py)
 LLM_BASELINE_PATH = DATA_DIR / "llm_baseline.jsonl"      # cached LLM-only suggestions (llm_baseline.py)
+# Eval-query signatures made from the statement only, as for a pasted question (statement_only.py)
+STATEMENT_ONLY_SIGNATURES_PATH = DATA_DIR / "signatures_statement_only.jsonl"
+STATEMENT_ONLY_FAILURES_PATH = DATA_DIR / "signatures_statement_only_failures.jsonl"
+STATEMENT_ONLY_RESULTS_PATH = EVAL_DIR / "results_statement_only.json"
 
 # --- Retrieval ---
 REPRESENTATIONS = ["raw", "signature"]   # raw = statement; signature = patterns/DS/core idea/complexity
@@ -46,6 +50,9 @@ RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 CANDIDATES = 20    # BM25 top-N and dense top-N fed into fusion; fused top-N fed to the reranker
 RRF_K = 60         # Reciprocal Rank Fusion constant
 TOP_K = 5          # results returned
+# Default search mode. Not hybrid+rerank: in eval/results.md the cross-encoder added ~5x latency for no
+# gain (slightly worse on raw text), since ms-marco rewards topical/story overlap, not shared technique.
+DEFAULT_MODE = "hybrid"
 
 # --- Evaluation ---
 EVAL_SEED = 13
